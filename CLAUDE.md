@@ -1,6 +1,6 @@
 # otel-utils
 
-Private repo, no license yet: do not publish or add one without the owner's say.
+Public repo: tests and examples MUST use made-up values. The owner picks the license.
 
 - Test: `./scripts/test.sh` (needs Go, Node 22, Python 3.10+).
 - `spec/` is the source of truth: values and cases are shared by the Go, TypeScript and Python ports.

@@ -21,7 +21,7 @@ call stack  ──> code locations (file, line, function)┘
 An app keeps its messages in one registry: a fixed code and a template with typed
 `{name:kind}` slots (`number`, `money`, `date`, `locale`, `currency`).
 
-Go (`github.com/elaous/otel-utils`):
+Go (`go get github.com/elaous/otel-utils`):
 
 ```go
 var messages = report.Registry{"ORD-001": "quantity {qty:number} is not a whole number"}
@@ -70,3 +70,7 @@ Copy `spec/` with `ts/` or `python/`: the ports read `spec/values.json` by relat
 
 `./scripts/test.sh` runs each port against the shared cases in `spec/`, then compares all three on
 random inputs. A change to one port MUST keep it green.
+
+## Project
+
+[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [Changelog](CHANGELOG.md)
