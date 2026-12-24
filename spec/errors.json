@@ -1,0 +1,24 @@
+{
+  "scrub": [
+    ["dial tcp 10.0.0.12:5432: connect: connection refused", "dial tcp 00.0.0.00:0000: connect: connection refused"],
+    ["user maria@example.com not found", "user <email> not found"],
+    ["invalid value \"Maria da Silva\" for field", "invalid value <value> for field"],
+    ["invalid value 'João' for field", "invalid value <value> for field"],
+    ["can't open /home/maria/book.pdf", "can't open <path>"],
+    ["GET https://api.example.com/u/maria?cpf=123 failed with status 503", "GET <url> failed with status 503"],
+    ["order for Maria da Silva rejected", "order for <?> rejected"],
+    ["CPF 123.456.789-09 is invalid", "<?> 000.000.000-00 is invalid"],
+    ["quantity 12 over limit", "<?> 00 over limit"],
+    ["open C:\\Users\\maria\\x: denied", "open <?>:<path>: denied"],
+    ["a`secret`b$token", "a<value><?><?>token"],
+    ["", ""]
+  ],
+  "messages": {"ORD-001": "quantity {qty:number} is not a whole number", "ORD-002": "price {price:money} {cur:currency} on {day:date} for {loc:locale}"},
+  "render": [
+    ["ORD-001", {"qty": "1,5"}, "quantity 0,0 is not a whole number"],
+    ["ORD-001", {}, "quantity <?> is not a whole number"],
+    ["ORD-002", {"price": "R$ 1.234,56", "cur": "BRL", "day": "24/12/2026", "loc": "pt-BR"}, "price ¤ 0.000,00 BRL on dd/mm/yyyy for pt-BR"],
+    ["ORD-002", {"price": "maria", "cur": "maria", "day": "maria", "loc": "maria"}, "price other:? <?> on other for other"],
+    ["NOPE", {}, "<?>"]
+  ]
+}

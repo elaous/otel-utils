@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>otel-utils: debugging telemetry without user values</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { border-bottom: 1px solid #8886; padding: .4rem; text-align: left; }
+  pre { overflow-x: auto; }
+</style>
+<h1>otel-utils</h1>
+<p>Error reports and format failures from Go, TypeScript and Python apps, with code locations and no user values.</p>
+<pre>typed value  →  shape  →  0.000,00
+error text   →  scrub  →  no row for &lt;?&gt;
+call stack   →  file, line, function</pre>
+<table>
+  <tr><th>Input stays in place</th><th>Comes out</th></tr>
+  <tr><td><code>R$ 1.234,56</code></td><td><code>¤ 0.000,00</code></td></tr>
+  <tr><td><code>03/04/2026</code></td><td><code>xx/xx/yyyy</code></td></tr>
+  <tr><td><code>user maria@example.com not found</code></td><td><code>user &lt;email&gt; not found</code></td></tr>
+</table>
+<p>Messages are fixed templates by code. Third-party error text keeps only listed words. The three ports share their values and test cases.</p>
+</html>
