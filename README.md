@@ -60,6 +60,8 @@ that belongs to no person.
 - Words off the list show as `<?>`, so some library errors read thin.
 - A digit layout shows how long each part was.
 - A JavaScript computed method name that is one plain word still shows as a function name.
+- Listed locale and currency codes, and up to three digits after words such as `status`, come
+  out as written.
 - Spaced dates such as `24. 12. 2026` come out as `other`.
 
 ## Vendoring
