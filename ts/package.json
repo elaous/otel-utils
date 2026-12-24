@@ -1,6 +1,7 @@
 {
   "name": "@elaous/otel-utils",
   "version": "0.1.0",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "exports": { "./shape": "./shape.mjs", "./report": "./report.mjs" },

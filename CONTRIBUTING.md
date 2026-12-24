@@ -1,6 +1,7 @@
 # Contributing to otel-utils
 
-Participation is governed by the [Code of Conduct](CODE_OF_CONDUCT.md).
+Participation is governed by the [Code of Conduct](CODE_OF_CONDUCT.md). Contributions are accepted under the
+[MIT license](LICENSE).
 
 ## Before you start
 
