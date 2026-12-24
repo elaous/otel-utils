@@ -1,6 +1,6 @@
 # otel-utils
 
-Public repo: tests and examples MUST use made-up values. The owner picks the license.
+Public repo: tests and examples MUST use made-up values. MIT licensed.
 
 - Test: `./scripts/test.sh` (needs Go, Node 22, Python 3.10+).
 - `spec/` is the source of truth: values and cases are shared by the Go, TypeScript and Python ports.
