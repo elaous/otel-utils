@@ -1,0 +1,25 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use made-up values only. A value leaking into the output MUST be reported through the
+        **Security** tab, not here.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: The call, what you expected and what came out.
+    validations:
+      required: true
+  - type: dropdown
+    id: port
+    attributes:
+      label: Port
+      options: [Go, TypeScript, Python]
+  - type: input
+    id: version
+    attributes:
+      label: Commit

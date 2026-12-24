@@ -21,7 +21,7 @@ call stack  ──> code locations (file, line, function)┘
 An app keeps its messages in one registry: a fixed code and a template with typed
 `{name:kind}` slots (`number`, `money`, `date`, `locale`, `currency`).
 
-Go (`github.com/elaous/otel-utils`):
+Go (`go get github.com/elaous/otel-utils`):
 
 ```go
 var messages = report.Registry{"ORD-001": "quantity {qty:number} is not a whole number"}
@@ -60,6 +60,8 @@ that belongs to no person.
 - Words off the list show as `<?>`, so some library errors read thin.
 - A digit layout shows how long each part was.
 - A JavaScript computed method name that is one plain word still shows as a function name.
+- Listed locale and currency codes, and up to three digits after words such as `status`, come
+  out as written.
 - Spaced dates such as `24. 12. 2026` come out as `other`.
 
 ## Vendoring
@@ -70,3 +72,7 @@ Copy `spec/` with `ts/` or `python/`: the ports read `spec/values.json` by relat
 
 `./scripts/test.sh` runs each port against the shared cases in `spec/`, then compares all three on
 random inputs. A change to one port MUST keep it green.
+
+## Project
+
+[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [Changelog](CHANGELOG.md)
