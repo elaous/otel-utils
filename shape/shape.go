@@ -22,7 +22,7 @@ const (
 	grouping     = `[.,'_ ⍽˽]`
 	signed       = `[-−+]?`
 	core         = `0(?:` + grouping + `000|` + grouping + `00` + grouping + `000)?(?:[.,]0{1,4})?`
-	clock        = `hh?:mm(?::ss(?:\.f)?)?(?: ?a)?(?:Z|[+-]hh(?::?mm)?)?`
+	clock        = `hh?:mm(?::ss(?:\.f)?)?(?:[ ⍽˽]?a)?(?:Z|[+-]hh(?::?mm)?)?`
 	ymd          = `yyyy[-/.](?:mm?[-/.]dd?|dd[-/.]mm)`
 	dmy          = `(?:dd?|mm?|xx?)[-/.](?:dd?|mm?|xx?)[-/.](?:yyyy|yy)`
 )
@@ -34,7 +34,7 @@ var (
 	layoutMask = regexp.MustCompile(`^other:[0/\\.,;?]{1,40}$`)
 
 	dateParts = regexp.MustCompile(`^(\d{1,4})([-/.])(\d{1,2})([-/.])(\d{1,4})(?:(T| |, )(.+))?$`)
-	timeParts = regexp.MustCompile(`^(\d{1,2}):\d{2}(:\d{2}(\.\d+)?)?( ?[AaPp][Mm])?(Z|[+-]\d{2}(:?\d{2})?)?$`)
+	timeParts = regexp.MustCompile(`^(\d{1,2}):\d{2}(:\d{2}(\.\d+)?)?([ \x{00a0}\x{202f}]?[AaPp]\.?[Mm]\.?)?(Z|[+-]\d{2}(:?\d{2})?)?$`)
 )
 
 // ValidNumber reports whether s is something Number can return.
@@ -314,9 +314,9 @@ func clockMask(s string) (string, bool) {
 		m += ".f"
 	}
 	if p[4] != "" {
-		if p[4][0] == ' ' {
-			m += " "
-		}
+		r, _ := utf8.DecodeRuneInString(p[4])
+		sp, _ := spaceMark(r)
+		m += sp
 		m += "a"
 	}
 	switch zone := p[5]; {

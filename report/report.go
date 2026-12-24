@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/elaous/otel-utils/shape"
@@ -22,7 +23,7 @@ const (
 	maxFrames = 30
 )
 
-var slot = regexp.MustCompile(`\{([a-zA-Z_]+):(number|money|date|locale|currency)\}`)
+var slot = regexp.MustCompile(`\{([a-zA-Z_][a-zA-Z0-9_]*):(number|money|date|locale|currency)\}`)
 
 // Registry is an app's fixed messages by code, with typed {name:kind} slots.
 type Registry map[string]string
@@ -77,7 +78,11 @@ func Scrub(text string, words ...string) string {
 		text, cut = string(r[:spec.Values.MaxText]), true
 	}
 	var out strings.Builder
-	last, prev := "", rune(0)
+	before, last, prev := "", "", rune(0)
+	own := make([]string, len(words))
+	for i, w := range words {
+		own[i] = lower(w)
+	}
 	for i := 0; i < len(text); {
 		rest := text[i:]
 		token, repl := "", ""
@@ -92,8 +97,8 @@ func Scrub(text string, words ...string) string {
 		} else if m := path.FindString(rest); m != "" && len(m) > 1 {
 			token, repl = m, "<path>"
 		} else if m := word.FindString(rest); m != "" {
-			token, repl = m, scrubWord(m, last, words)
-			last = strings.ToLower(m)
+			token, repl = m, scrubWord(m, before, last, own)
+			before, last = last, lower(m)
 		} else {
 			r := []rune(rest)[0]
 			token = string(r)
@@ -105,6 +110,9 @@ func Scrub(text string, words ...string) string {
 			default:
 				repl = unknown
 			}
+		}
+		if repl != " " && repl != ":" && repl != "=" && word.FindString(token) != token {
+			before, last = "", ""
 		}
 		out.WriteString(repl)
 		prev = []rune(token)[len([]rune(token))-1]
@@ -119,11 +127,12 @@ func Scrub(text string, words ...string) string {
 
 func wordRune(r rune) bool { return r != 0 && word.MatchString(string(r)) }
 
-func scrubWord(w, previous string, extra []string) string {
-	l := strings.ToLower(w)
+func scrubWord(w, before, previous string, extra []string) string {
+	l := lower(w)
 	switch {
 	case digits.MatchString(w):
-		if len(w) <= 5 && slices.Contains(spec.Values.KeepAfter, previous) {
+		keep := spec.Values.KeepAfter
+		if len(w) <= 3 && (slices.Contains(keep, previous) || slices.Contains(keep, before+" "+previous)) {
 			return w
 		}
 		return strings.Repeat("0", len(w))
@@ -131,6 +140,16 @@ func scrubWord(w, previous string, extra []string) string {
 		return w
 	}
 	return unknown
+}
+
+// lower folds ASCII only, so no other letter turns into a listed word.
+func lower(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r >= 'A' && r <= 'Z' {
+			return r + 'a' - 'A'
+		}
+		return r
+	}, s)
 }
 
 // Frame is a place in the code.
@@ -157,9 +176,13 @@ func Stack(skip int) []Frame {
 	}
 }
 
-// tail keeps the last three path parts, so no home folder name is sent.
+var home = func() *regexp.Regexp {
+	return regexp.MustCompile(`^(?:.*/)?(?:` + strings.Join(spec.Values.HomeDirs, "|") + `)/[^/]+/`)
+}()
+
+// tail drops the home folder, then keeps the last three path parts.
 func tail(file string) string {
-	p := strings.Split(strings.ReplaceAll(file, `\`, "/"), "/")
+	p := strings.Split(home.ReplaceAllString(strings.ReplaceAll(file, `\`, "/"), ""), "/")
 	return strings.Join(p[max(0, len(p)-3):], "/")
 }
 
@@ -176,6 +199,7 @@ type Trail struct {
 	Steps []Step `json:"steps"`
 	reg   Registry
 	start time.Time
+	mu    sync.Mutex
 }
 
 // NewTrail has a random id that belongs to no person.
@@ -190,6 +214,8 @@ func (t *Trail) Add(code string, args map[string]string) {
 	if _, ok := t.reg[code]; !ok {
 		code = unknown
 	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
 	t.Steps = append(t.Steps, Step{code, t.reg.Render(code, args), time.Since(t.start).Milliseconds()})
 	if len(t.Steps) > maxSteps {
 		t.Steps = t.Steps[1:]
@@ -213,9 +239,19 @@ func (r Registry) New(code string, args map[string]string, cause error, trail *T
 		e.Code = unknown
 	}
 	if cause != nil {
-		e.Type, e.Cause = fmt.Sprintf("%T", cause), Scrub(cause.Error(), words...)
+		e.Type, e.Cause = fmt.Sprintf("%T", cause), Scrub(text(cause), words...)
 	}
 	return e
+}
+
+// text reads an error that may panic, such as a typed nil.
+func text(err error) (s string) {
+	defer func() {
+		if recover() != nil {
+			s = unknown
+		}
+	}()
+	return err.Error()
 }
 
 // Error is the line for a log.
@@ -242,6 +278,8 @@ func (e Error) Attributes() map[string]string {
 	}
 	a["exception.stacktrace"] = strings.TrimSuffix(b.String(), "\n")
 	if e.Trail != nil {
+		e.Trail.mu.Lock()
+		defer e.Trail.mu.Unlock()
 		steps := make([]string, len(e.Trail.Steps))
 		for i, s := range e.Trail.Steps {
 			steps[i] = fmt.Sprintf("+%dms %s %s", s.MS, s.Code, s.Message)

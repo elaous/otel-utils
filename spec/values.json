@@ -159,31 +159,38 @@
   "ZWG"
  ],
  "symbols": [
-  "US$",
-  "CA$",
   "AU$",
-  "NZ$",
+  "CA$",
   "HK$",
   "MX$",
-  "R$",
+  "NZ$",
+  "US$",
+  "kr.",
   "A$",
   "C$",
+  "Ft",
+  "Kč",
+  "R$",
+  "RM",
+  "Rp",
+  "kr",
+  "zł",
   "$",
-  "€",
+  "R",
   "£",
   "¥",
-  "₹",
-  "₩",
-  "₽",
-  "₺",
-  "₫",
-  "₪",
   "฿",
   "₦",
+  "₩",
+  "₪",
+  "₫",
+  "€",
   "₱",
-  "zł",
-  "Kč",
-  "kr"
+  "₴",
+  "₹",
+  "₺",
+  "₽",
+  "￥"
  ],
  "languages": [
   "af",
@@ -400,10 +407,11 @@
  "keepAfter": [
   "status",
   "http",
-  "code",
-  "port",
   "errno",
-  "line"
+  "status code",
+  "exit code",
+  "error code",
+  "http code"
  ],
  "vocabulary": [
   "a",
@@ -504,6 +512,7 @@
   "does",
   "doesn",
   "done",
+  "down",
   "duplicate",
   "duration",
   "during",
@@ -824,5 +833,10 @@
   "wrong",
   "yet",
   "zero"
+ ],
+ "homeFolders": [
+  "home",
+  "Users",
+  "Documents and Settings"
  ]
 }

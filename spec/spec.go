@@ -19,6 +19,7 @@ var Values = func() (v struct {
 	Regions    []string `json:"regions"`
 	KeepAfter  []string `json:"keepAfter"`
 	Vocabulary []string `json:"vocabulary"`
+	HomeDirs   []string `json:"homeFolders"`
 }) {
 	if err := json.Unmarshal(raw, &v); err != nil {
 		panic(err)

@@ -13,7 +13,7 @@ MAX_STEPS = 50
 MAX_FRAMES = 30
 PUNCTUATION = ".,:;()[]{}=-'\"`!?<>/"
 
-_SLOT = re.compile(r"\{([a-zA-Z_]+):(number|money|date|locale|currency)\}")
+_SLOT = re.compile(r"\{([a-zA-Z_][a-zA-Z0-9_]*):(number|money|date|locale|currency)\}")
 _FILL = {
     "number": shape.number,
     "money": shape.money,
@@ -31,9 +31,13 @@ _PATTERNS = [
 _WORD = re.compile(r"[^ \t\n\f\r.,:;()\[\]{}=\-'\"`!?<>/\\@|+*#%&$^~]+")
 
 
+def _known(registry, code):
+    return isinstance(code, str) and code in registry
+
+
 def render(registry, code, args=None):
     """Fill a registry message; every argument is reduced to its kind's shape."""
-    if code not in registry:
+    if not _known(registry, code):
         return UNKNOWN
     args = args or {}
     return _SLOT.sub(lambda m: _FILL[m[2]](str(args[m[1]])) if m[1] in args else UNKNOWN, registry[code])
@@ -43,7 +47,8 @@ def scrub(text, words=()):
     """Keep the listed words of a third-party error text and mask the rest."""
     cut = len(text) > VALUES["maxText"]
     text = text[: VALUES["maxText"]]
-    out, last, prev, i = [], "", "", 0
+    own = {shape.lower(str(w)) for w in ([words] if isinstance(words, str) else words)}
+    out, before, last, prev, i = [], "", "", "", 0
     while i < len(text):
         token = repl = None
         for pattern, mark in _PATTERNS:
@@ -60,14 +65,16 @@ def scrub(text, words=()):
             m = _WORD.match(text, i)
             if m:
                 token = m[0]
-                repl = _scrub_word(token, last, words)
-                last = token.lower()
+                repl = _scrub_word(token, before, last, own)
+                before, last = last, shape.lower(token)
             else:
                 token = text[i]
                 if token in PUNCTUATION:
                     repl = token
                 else:
                     repl = " " if token in " \t\r\n" else UNKNOWN
+        if repl not in (" ", ":", "=") and not _WORD.fullmatch(token):
+            before, last = "", ""
         out.append(repl)
         prev = token[-1]
         i += len(token)
@@ -75,20 +82,27 @@ def scrub(text, words=()):
     return s + "…" if cut else s
 
 
-def _scrub_word(word, previous, extra):
-    low = word.lower()
+def _scrub_word(word, before, previous, extra):
+    low = shape.lower(word)
     if re.fullmatch(r"[0-9]+", word):
-        return word if len(word) <= 5 and previous in VALUES["keepAfter"] else "0" * len(word)
+        keep = VALUES["keepAfter"]
+        kept = len(word) <= 3 and (previous in keep or f"{before} {previous}" in keep)
+        return word if kept else "0" * len(word)
     return word if low in VALUES["vocabulary"] or low in extra else UNKNOWN
+
+
+_HOME = re.compile(rf"^(?:.*/)?(?:{'|'.join(VALUES['homeFolders'])})/[^/]+/")
+
+
+def code_path(file):
+    """Drop the home folder, then keep the last three path parts."""
+    return "/".join(_HOME.sub("", file.replace("\\", "/")).split("/")[-3:])
 
 
 def frames(exc=None):
     """Code locations of an exception or of the caller, without source or locals."""
-    stack = traceback.extract_tb(exc.__traceback__) if exc else traceback.extract_stack()[:-2]
-    return [
-        {"func": f.name, "file": "/".join(f.filename.replace("\\", "/").split("/")[-3:]), "line": f.lineno}
-        for f in stack[-MAX_FRAMES:]
-    ][::-1]
+    stack = traceback.extract_tb(exc.__traceback__) if exc is not None else traceback.extract_stack()[:-2]
+    return [{"func": f.name, "file": code_path(f.filename), "line": f.lineno} for f in stack[-MAX_FRAMES:]][::-1]
 
 
 class Trail:
@@ -101,24 +115,31 @@ class Trail:
         self._start = time.monotonic()
 
     def add(self, code, args=None):
-        known = code if code in self.registry else UNKNOWN
+        known = code if _known(self.registry, code) else UNKNOWN
         ms = int((time.monotonic() - self._start) * 1000)
         self.steps.append({"code": known, "message": render(self.registry, known, args), "ms": ms})
         del self.steps[:-MAX_STEPS]
 
 
+_TYPE_NAME = re.compile(r"[A-Za-z_]{0,60}(?:Error|Exception|Exit|Interrupt|Iteration|Warning|Timeout)")
+
+
 def attributes(registry, code, args=None, cause=None, trail=None, words=()):
     """The only OpenTelemetry attributes to set for a failure."""
     a = {
-        "error.code": code if code in registry else UNKNOWN,
+        "error.code": code if _known(registry, code) else UNKNOWN,
         "error.message": render(registry, code, args),
     }
-    where = frames(cause if cause and cause.__traceback__ else None)
+    where = frames(cause if cause is not None and cause.__traceback__ else None)
     a["exception.stacktrace"] = "\n".join(f"at {f['func']} ({f['file']}:{f['line']})" for f in where)
-    if cause:
-        a["exception.type"] = type(cause).__name__
-        a["exception.message"] = scrub(str(cause), words)
-    if trail:
+    if cause is not None:
+        name = type(cause).__name__
+        a["exception.type"] = name if _TYPE_NAME.fullmatch(name) else UNKNOWN
+        try:
+            a["exception.message"] = scrub(str(cause), words)
+        except Exception:
+            a["exception.message"] = UNKNOWN
+    if trail is not None:
         a["app.trail.id"] = trail.id
         a["app.trail.steps"] = "\n".join(f"+{s['ms']}ms {s['code']} {s['message']}" for s in trail.steps)
     return a

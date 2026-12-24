@@ -3,7 +3,7 @@ import values from "../spec/values.json" with { type: "json" };
 const grouping = "[.,'_ ⍽˽]";
 const signed = "[-−+]?";
 const core = `0(?:${grouping}000|${grouping}00${grouping}000)?(?:[.,]0{1,4})?`;
-const clock = String.raw`hh?:mm(?::ss(?:\.f)?)?(?: ?a)?(?:Z|[+-]hh(?::?mm)?)?`;
+const clock = String.raw`hh?:mm(?::ss(?:\.f)?)?(?:[ ⍽˽]?a)?(?:Z|[+-]hh(?::?mm)?)?`;
 const ymd = "yyyy[-/.](?:mm?[-/.]dd?|dd[-/.]mm)";
 const dmy = "(?:dd?|mm?|xx?)[-/.](?:dd?|mm?|xx?)[-/.](?:yyyy|yy)";
 
@@ -12,7 +12,7 @@ const moneyMask = new RegExp(`^${signed}(?:¤[ ⍽˽]?)?(?:${signed}${core}|\\($
 const dateMask = new RegExp(`^(?:(?:${ymd}|${dmy})(?:(?:T| |, )${clock})?|${clock})$`);
 const layoutMask = /^other:[0/\\.,;?]{1,40}$/;
 const dateParts = /^([0-9]{1,4})([-/.])([0-9]{1,2})([-/.])([0-9]{1,4})(?:(T| |, )(.+))?$/;
-const timeParts = /^([0-9]{1,2}):[0-9]{2}(:[0-9]{2}(\.[0-9]+)?)?( ?[AaPp][Mm])?(Z|[+-][0-9]{2}(:?[0-9]{2})?)?$/;
+const timeParts = /^([0-9]{1,2}):[0-9]{2}(:[0-9]{2}(\.[0-9]+)?)?([ \u00a0\u202f]?[AaPp]\.?[Mm]\.?)?(Z|[+-][0-9]{2}(:?[0-9]{2})?)?$/;
 
 const spaces = new Map([[" ", " "], ["\u00a0", "⍽"], ["\u202f", "˽"], ["\u2009", "˽"]]);
 const separators = new Map([[".", "."], [",", ","], ["_", "_"], ["'", "'"], ["’", "'"], ...spaces]);
@@ -175,22 +175,27 @@ function clockMask(s) {
   let m = `${"h".repeat(p[1].length)}:mm`;
   if (p[2]) m += ":ss";
   if (p[3]) m += ".f";
-  if (p[4]) m += `${p[4][0] === " " ? " " : ""}a`;
+  if (p[4]) m += `${spaces.get(p[4][0]) ?? ""}a`;
   const zone = p[5];
   if (zone === "Z") m += "Z";
   else if (zone) m += zone[0] + { 3: "hh", 5: "hhmm", 6: "hh:mm" }[zone.length];
   return m;
 }
 
+/** Folds ASCII only, so no other letter turns into a listed word. */
+export const lower = (s) => s.replace(/[A-Z]+/g, (m) => m.toLowerCase());
+
 export function language(tag) {
-  const l = tag.toLowerCase().replaceAll("_", "-").split("-")[0];
+  const l = lower(tag).replaceAll("_", "-").split("-")[0];
   return values.languages.includes(l) ? l : "other";
 }
 
 export function locale(tag) {
   const l = language(tag);
   if (l === "other") return l;
-  const region = tag.replaceAll("_", "-").split("-").slice(1).map((p) => p.toUpperCase())
+  const parts = tag.replaceAll("_", "-").split("-").slice(1);
+  const extension = parts.findIndex((p) => p.length === 1);
+  const region = parts.slice(0, extension < 0 ? parts.length : extension).map((p) => p.toUpperCase())
     .find((p) => values.regions.includes(p));
   return region ? `${l}-${region}` : l;
 }

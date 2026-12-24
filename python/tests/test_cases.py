@@ -26,6 +26,24 @@ class Cases(unittest.TestCase):
         for code, args, want in errors["render"]:
             self.assertEqual(report.render(errors["messages"], code, args), want)
 
+    def test_home_folders_and_hostile_causes(self):
+        for given, want in load("errors.json")["files"]:
+            self.assertEqual(report.code_path(given), want, given)
+
+        class Silent(Exception):
+            def __len__(self):
+                return 0
+
+            def __str__(self):
+                raise RuntimeError
+
+        named = type("Maria 123", (Exception,), {})("x")
+        self.assertEqual(report.attributes({}, ["x"], cause=named)["exception.type"], "<?>")
+        self.assertEqual(report.attributes({}, "A", cause=Silent())["exception.message"], "<?>")
+        self.assertEqual(report.scrub("Stripe down", "Stripe"), "Stripe down")
+        self.assertEqual(shape.locale("en-u-ca-gregory"), "en")
+        self.assertEqual(shape.script("ＡＢ"), "latin")
+
     def test_codes(self):
         self.assertEqual(shape.locale("PT_br"), "pt-BR")
         self.assertEqual(shape.locale("xx-US"), "other")

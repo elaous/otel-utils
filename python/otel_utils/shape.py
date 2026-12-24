@@ -8,7 +8,7 @@ from .values import VALUES
 _GROUPING = "[.,'_ ⍽˽]"
 _SIGNED = "[-−+]?"
 _CORE = rf"0(?:{_GROUPING}000|{_GROUPING}00{_GROUPING}000)?(?:[.,]0{{1,4}})?"
-_CLOCK = r"hh?:mm(?::ss(?:\.f)?)?(?: ?a)?(?:Z|[+-]hh(?::?mm)?)?"
+_CLOCK = r"hh?:mm(?::ss(?:\.f)?)?(?:[ ⍽˽]?a)?(?:Z|[+-]hh(?::?mm)?)?"
 _YMD = r"yyyy[-/.](?:mm?[-/.]dd?|dd[-/.]mm)"
 _DMY = r"(?:dd?|mm?|xx?)[-/.](?:dd?|mm?|xx?)[-/.](?:yyyy|yy)"
 
@@ -18,7 +18,7 @@ _DATE_MASK = re.compile(rf"(?:(?:{_YMD}|{_DMY})(?:(?:T| |, ){_CLOCK})?|{_CLOCK})
 _LAYOUT_MASK = re.compile(r"other:[0/\\.,;?]{1,40}")
 _DATE_PARTS = re.compile(r"([0-9]{1,4})([-/.])([0-9]{1,2})([-/.])([0-9]{1,4})(?:(T| |, )(.+))?")
 _TIME_PARTS = re.compile(
-    r"([0-9]{1,2}):[0-9]{2}(:[0-9]{2}(\.[0-9]+)?)?( ?[AaPp][Mm])?(Z|[+-][0-9]{2}(:?[0-9]{2})?)?"
+    r"([0-9]{1,2}):[0-9]{2}(:[0-9]{2}(\.[0-9]+)?)?([ \u00a0\u202f]?[AaPp]\.?[Mm]\.?)?(Z|[+-][0-9]{2}(:?[0-9]{2})?)?"
 )
 
 _SPACES = {" ": " ", "\u00a0": "⍽", "\u202f": "˽", "\u2009": "˽"}
@@ -26,7 +26,7 @@ _SEPARATORS = {".": ".", ",": ",", "_": "_", "'": "'", "’": "'", **_SPACES}
 _SCRIPTS = {
     "LATIN": "latin", "CYRILLIC": "cyrillic", "GREEK": "greek", "ARABIC": "arabic", "HEBREW": "hebrew",
     "DEVANAGARI": "devanagari", "CJK": "han", "HIRAGANA": "kana", "KATAKANA": "kana", "HANGUL": "hangul",
-    "THAI": "thai",
+    "THAI": "thai", "IDEOGRAPHIC": "han", "FEMININE": "latin", "MASCULINE": "latin",
 }
 
 
@@ -215,7 +215,7 @@ def _clock(s):
     if p[3]:
         m += ".f"
     if p[4]:
-        m += (" " if p[4][0] == " " else "") + "a"
+        m += _SPACES.get(p[4][0], "") + "a"
     zone = p[5]
     if zone == "Z":
         m += "Z"
@@ -224,8 +224,13 @@ def _clock(s):
     return m
 
 
+def lower(text):
+    """Fold ASCII only, so no other letter turns into a listed word."""
+    return re.sub("[A-Z]+", lambda m: m[0].lower(), text)
+
+
 def language(tag):
-    first = tag.lower().replace("_", "-").split("-")[0]
+    first = lower(tag).replace("_", "-").split("-")[0]
     return first if first in VALUES["languages"] else "other"
 
 
@@ -234,6 +239,8 @@ def locale(tag):
     if lang == "other":
         return lang
     for part in tag.replace("_", "-").split("-")[1:]:
+        if len(part) == 1:
+            break
         if part.upper() in VALUES["regions"]:
             return f"{lang}-{part.upper()}"
     return lang
@@ -244,7 +251,8 @@ def script(text):
     for r in text:
         if not unicodedata.category(r).startswith("L"):
             continue
-        name = _SCRIPTS.get(unicodedata.name(r, "").split(" ")[0], "other")
+        first = unicodedata.name(r, "").removeprefix("FULLWIDTH ").removeprefix("HALFWIDTH ").split(" ")[0]
+        name = _SCRIPTS.get(first, "other")
         count[name] = count.get(name, 0) + 1
         if count[name] > count.get(best, 0):
             best = name

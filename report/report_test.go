@@ -5,12 +5,14 @@ import (
 	"errors"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 )
 
 type cases struct {
 	Scrub    [][2]string
 	Messages Registry
+	Files    [][2]string
 	Render   []json.RawMessage
 }
 
@@ -91,4 +93,27 @@ func TestReportHasPlaceAndTrailButNoValues(t *testing.T) {
 	if len(trail.Steps) != maxSteps {
 		t.Errorf("%d steps", len(trail.Steps))
 	}
+}
+
+type broken struct{}
+
+func (b *broken) Error() string { return []string{}[0] }
+
+func TestHomeFoldersAndHostileCauses(t *testing.T) {
+	for _, v := range load(t).Files {
+		if got := tail(v[0]); got != v[1] {
+			t.Errorf("tail(%q) = %q, want %q", v[0], got, v[1])
+		}
+	}
+	trail := NewTrail(Registry{"A": "a"})
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			trail.Add("A", nil)
+			Registry{}.New("A", nil, (*broken)(nil), trail).Attributes()
+		}()
+	}
+	wg.Wait()
 }

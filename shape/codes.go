@@ -22,7 +22,7 @@ func ValidCurrency(c string) bool { return slices.Contains(spec.Values.Currencie
 
 // Language is the listed language of a tag, or Other.
 func Language(tag string) string {
-	l, _, _ := strings.Cut(strings.ReplaceAll(strings.ToLower(tag), "_", "-"), "-")
+	l, _, _ := strings.Cut(strings.ReplaceAll(lower(tag), "_", "-"), "-")
 	if slices.Contains(spec.Values.Languages, l) {
 		return l
 	}
@@ -37,6 +37,9 @@ func Locale(tag string) string {
 	}
 	parts := strings.Split(strings.ReplaceAll(tag, "_", "-"), "-")
 	for _, p := range parts[1:] {
+		if len(p) == 1 {
+			break
+		}
 		if r := strings.ToUpper(p); slices.Contains(spec.Values.Regions, r) {
 			return l + "-" + r
 		}
@@ -78,4 +81,13 @@ func ValidScript(s string) bool {
 	}) bool {
 		return x.name == s
 	})
+}
+
+func lower(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r >= 'A' && r <= 'Z' {
+			return r + 'a' - 'A'
+		}
+		return r
+	}, s)
 }

@@ -59,6 +59,8 @@ that belongs to no person.
   name that is also a listed word would pass. Keep common names off the list.
 - Words off the list show as `<?>`, so some library errors read thin.
 - A digit layout shows how long each part was.
+- A JavaScript computed method name that is one plain word still shows as a function name.
+- Spaced dates such as `24. 12. 2026` come out as `other`.
 
 ## Vendoring
 
