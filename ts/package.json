@@ -1,0 +1,8 @@
+{
+  "name": "@elaous/otel-utils",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { "./shape": "./shape.mjs", "./report": "./report.mjs" },
+  "scripts": { "test": "node --test test.mjs" }
+}
