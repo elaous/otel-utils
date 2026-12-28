@@ -60,23 +60,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.12"
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-          package-manager-cache: false
-      - name: Build Python distributions
+      - name: Build the source archive
         run: |
-          sed -i "s/^version = \".*\"/version = \"${VERSION#v}\"/" python/pyproject.toml
-          pip install build==1.2.2.post1
-          python -m build --outdir release-assets python
-      - name: Pack the TypeScript package
-        working-directory: ts
-        run: |
-          npm version "${VERSION#v}" --no-git-tag-version --allow-same-version
-          npm pack --pack-destination ../release-assets
+          v=${VERSION#v}
+          sed -i "s/^version = \".*\"/version = \"$v\"/" python/pyproject.toml
+          sed -i "s/\"version\": \".*\"/\"version\": \"$v\"/" ts/package.json
+          mkdir release-assets
+          tar -czf "release-assets/otel-utils_$v.tar.gz" --transform "s,^,otel-utils_$v/," \
+            spec ts python LICENSE README.md CHANGELOG.md
       - name: Write checksums
         working-directory: release-assets
         run: sha256sum -- * > ../checksums.txt && mv ../checksums.txt checksums.txt
@@ -103,10 +94,13 @@ jobs:
           path: release-assets
       - name: Check existing tag
         run: |
-          existing=$(gh api "repos/${GITHUB_REPOSITORY}/commits/refs/tags/$VERSION" --jq .sha 2>/dev/null) || existing=
-          if [ -n "$existing" ] && [ "$existing" != "$GITHUB_SHA" ]; then
-            echo "$VERSION exists at $existing, not $GITHUB_SHA" >&2
-            exit 1
+          found=$(gh api "repos/${GITHUB_REPOSITORY}/git/matching-refs/tags/$VERSION" --jq ".[] | select(.ref == \"refs/tags/$VERSION\") | .ref")
+          if [ -n "$found" ]; then
+            existing=$(gh api "repos/${GITHUB_REPOSITORY}/commits/refs/tags/$VERSION" --jq .sha)
+            if [ "$existing" != "$GITHUB_SHA" ]; then
+              echo "$VERSION exists at $existing, not $GITHUB_SHA" >&2
+              exit 1
+            fi
           fi
       - name: Publish release
         run: |
@@ -118,7 +112,9 @@ jobs:
               --title "$VERSION" --generate-notes
           else
             if [ "${#assets[@]}" -gt 0 ]; then
-              gh release upload "$VERSION" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+              clobber=()
+              if [ "$draft" = true ]; then clobber=(--clobber); fi
+              gh release upload "$VERSION" "${assets[@]}" --repo "$GITHUB_REPOSITORY" "${clobber[@]}"
             fi
             if [ "$draft" = true ]; then
               gh release edit "$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft=false
